@@ -118,7 +118,7 @@ func AddTeacherHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// switching to a transaction mode for demonstration purposes...
+	// switching to a Kafka transaction mode for demonstration purposes...
 	// addedTeachers, err := sqlconnect.AddTeachersDBHandler(newTeachers)
 	// if err != nil {
 	// 	http.Error(w, err.Error(), http.StatusInternalServerError)

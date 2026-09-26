@@ -13,9 +13,8 @@ import (
 	kafka "github.com/twmb/franz-go/pkg/kgo"
 )
 
-func SendMessage(teachers []models.Teacher, queue string) error {
+func SendMessage(teachers []models.Teacher, topic string) error {
 	ctx := context.Background()
-	topic := "teacher-saving-queue"
 	producerId := strconv.FormatInt(int64(os.Getpid()), 10)
 
 	client, err := kafka.NewClient(

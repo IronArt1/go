@@ -306,11 +306,9 @@ func DeleteTeachers(ids []int) ([]int, error) {
 
 		if rowsAffected > 0 {
 			deletedIds = append(deletedIds, id)
-		}
-
-		if rowsAffected < 1 {
+		} else {
 			tx.Rollback()
-			return nil, utils.ErrorHandler(err, fmt.Sprintf("ID %d not found", id))
+			return nil, utils.ErrorHandler(err, fmt.Sprintf("ID %d is not found", id))
 		}
 	}
 
@@ -319,9 +317,6 @@ func DeleteTeachers(ids []int) ([]int, error) {
 		return nil, utils.ErrorHandler(err, "error deleting data")
 	}
 
-	if len(deletedIds) < 1 {
-		return nil, utils.ErrorHandler(err, "IDs do not exist")
-	}
 	return deletedIds, nil
 }
 
