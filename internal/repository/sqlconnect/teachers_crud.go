@@ -19,8 +19,7 @@ func GetTeachersDbHandler(teachers []models.Teacher, r *http.Request) ([]models.
 
 	defer db.Close()
 
-	query := "SELECT id, first_name, last_name, email, class, subject FROM teacher	 WHERE 1=1"
-	// Because every type in Go implements at least zero methods, the empty interface interface{} acts as a container for any value.
+	query := "SELECT id, first_name, last_name, email, class, subject FROM teachers WHERE 1=1"
 	var args []interface{}
 
 	query, args, err = utils.AddFilters(r, models.Teacher{}, query, args)
@@ -37,7 +36,6 @@ func GetTeachersDbHandler(teachers []models.Teacher, r *http.Request) ([]models.
 	}
 	defer rows.Close()
 
-	// teacherList := make([]models.Teacher, 0)
 	for rows.Next() {
 		var teacher models.Teacher
 		err := rows.Scan(&teacher.ID, &teacher.FirstName, &teacher.LastName, &teacher.Email, &teacher.Class, &teacher.Subject)
@@ -46,6 +44,12 @@ func GetTeachersDbHandler(teachers []models.Teacher, r *http.Request) ([]models.
 		}
 		teachers = append(teachers, teacher)
 	}
+
+	err = rows.Err()
+	if err != nil {
+		return nil, utils.ErrorHandler(err, "error retrieving data")
+	}
+
 	return teachers, nil
 }
 

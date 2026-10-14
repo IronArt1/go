@@ -28,3 +28,6 @@ $ go run internal/consumer/consumer.go
         "role": "admin"
     }
 ]
+
+// for tests run:
+$ go test -v ./integration

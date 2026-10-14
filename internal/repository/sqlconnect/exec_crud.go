@@ -51,6 +51,12 @@ func GetExecsDbHandler(execs []models.Exec, r *http.Request) ([]models.Exec, err
 		}
 		execs = append(execs, exec)
 	}
+
+	err = rows.Err()
+	if err != nil {
+		return nil, utils.ErrorHandler(err, "error retrieving data")
+	}
+
 	return execs, nil
 }
 

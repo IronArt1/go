@@ -1,0 +1,11 @@
+- id: 1
+  first_name: "Carl"
+  last_name: "Brat"
+  email: "carl.johnson@example.com"
+  class: "10B"
+
+- id: 2
+  first_name: "Lucy"
+  last_name: "Patt"
+  email: "lucy.johnson@example.com"
+  class: "10A"

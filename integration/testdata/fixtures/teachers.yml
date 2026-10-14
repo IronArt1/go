@@ -1,0 +1,13 @@
+- id: 1
+  first_name: "John"
+  last_name: "Doe"
+  email: "liam.johnson@example.com"
+  class: "10B"
+  subject: "Biology"
+
+- id: 2
+  first_name: "John2"
+  last_name: "Doe2"
+  email: "liam2.johnson@example.com"
+  class: "10A"
+  subject: "Alebra"

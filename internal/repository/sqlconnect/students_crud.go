@@ -51,6 +51,11 @@ func GetStudentsDbHandler(students []models.Student, r *http.Request, limit, pag
 		students = append(students, student)
 	}
 
+	err = rows.Err()
+	if err != nil {
+		return nil, 0, utils.ErrorHandler(err, "error retrieving data")
+	}
+
 	// Get the total count of students
 	var totalStudents int
 	err = db.QueryRow("SELECT COUNT(*) FROM students").Scan(&totalStudents)
