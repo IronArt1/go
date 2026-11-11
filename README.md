@@ -29,5 +29,13 @@ $ go run internal/consumer/consumer.go
     }
 ]
 
-// for tests run:
+// for tests integration/functional run:
 $ go test -v ./integration
+
+// an example of works with channels
+// includes patterns of PoolOfWorkers and RateLimiter
+$ go run ./channelsExample.go
+
+// an example of work with Slices/Maps
+$ ./slicesExample.go
+

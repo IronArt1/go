@@ -19,7 +19,7 @@ func NewRateLimiter(limit int, resetTime time.Duration) *rateLimiter {
 		limit:     limit,
 		resetTime: resetTime,
 	}
-	// start the reset routine
+
 	go rl.resetVisitorCount()
 	return rl
 }
