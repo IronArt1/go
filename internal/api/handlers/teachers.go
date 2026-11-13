@@ -7,18 +7,41 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"restapi/internal/api/service"
 	"restapi/internal/models"
 	"restapi/internal/producer"
-	"restapi/internal/repository/sqlconnect"
 	"restapi/pkg/utils"
 	"slices"
 	"strconv"
 )
 
-func GetTeachersHandler(w http.ResponseWriter, r *http.Request) {
+type THandler interface {
+	GetTeachersHandler(w http.ResponseWriter, r *http.Request)
+	GetOneTeacherHandler(w http.ResponseWriter, r *http.Request)
+	AddTeacherHandler(w http.ResponseWriter, r *http.Request)
+	UpdateTeacherHandler(w http.ResponseWriter, r *http.Request)
+	PatchTeachersHandler(w http.ResponseWriter, r *http.Request)
+	PatchOneTeacherHandler(w http.ResponseWriter, r *http.Request)
+	DeleteOneTeacherHandler(w http.ResponseWriter, r *http.Request)
+	DeleteTeachersHandler(w http.ResponseWriter, r *http.Request)
+	GetStudentsByTeacherId(w http.ResponseWriter, r *http.Request)
+	GetStudentCountByTeacherId(w http.ResponseWriter, r *http.Request)
+}
+
+type TeacherHandler struct {
+	TeacherService service.TeacherService
+}
+
+func NewTeacherHandler(teacherService service.TeacherService) *TeacherHandler {
+	return &TeacherHandler{
+		TeacherService: teacherService,
+	}
+}
+
+func (th *TeacherHandler) GetTeachersHandler(w http.ResponseWriter, r *http.Request) {
 
 	var teachers []models.Teacher
-	teachers, err := sqlconnect.GetTeachersDbHandler(teachers, r)
+	teachers, err := th.TeacherService.GetTeachers(teachers, r)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
@@ -39,7 +62,7 @@ func GetTeachersHandler(w http.ResponseWriter, r *http.Request) {
 
 }
 
-func GetOneTeacherHandler(w http.ResponseWriter, r *http.Request) {
+func (th *TeacherHandler) GetOneTeacherHandler(w http.ResponseWriter, r *http.Request) {
 
 	idStr := r.PathValue("id")
 
@@ -49,7 +72,7 @@ func GetOneTeacherHandler(w http.ResponseWriter, r *http.Request) {
 		fmt.Println(err)
 		return
 	}
-	teacher, err := sqlconnect.GetTeacherByID(id)
+	teacher, err := th.TeacherService.GetTeacherById(id)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -59,7 +82,7 @@ func GetOneTeacherHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(teacher)
 }
 
-func AddTeacherHandler(w http.ResponseWriter, r *http.Request) {
+func (th *TeacherHandler) AddTeacherHandler(w http.ResponseWriter, r *http.Request) {
 
 	var newTeachers []models.Teacher
 	var rawTeachers []map[string]interface{}
@@ -143,7 +166,7 @@ func AddTeacherHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 // PUT /teachers/{id}
-func UpdateTeacherHandler(w http.ResponseWriter, r *http.Request) {
+func (th *TeacherHandler) UpdateTeacherHandler(w http.ResponseWriter, r *http.Request) {
 	idStr := r.PathValue("id")
 	id, err := strconv.Atoi(idStr)
 	if err != nil {
@@ -160,7 +183,7 @@ func UpdateTeacherHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	updatedTeacherFromDB, err := sqlconnect.UpdateTeacher(id, updatedTeacher)
+	updatedTeacherFromDB, err := th.TeacherService.UpdateTeacher(id, updatedTeacher)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -171,7 +194,7 @@ func UpdateTeacherHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 // PATCH /teachers
-func PatchTeachersHandler(w http.ResponseWriter, r *http.Request) {
+func (th *TeacherHandler) PatchTeachersHandler(w http.ResponseWriter, r *http.Request) {
 	var updates []map[string]interface{}
 	err := json.NewDecoder(r.Body).Decode(&updates)
 	if err != nil {
@@ -180,7 +203,7 @@ func PatchTeachersHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = sqlconnect.PatchTeachers(updates)
+	err = th.TeacherService.PatchTeachers(updates)
 	if err != nil {
 		log.Println(err)
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -190,7 +213,7 @@ func PatchTeachersHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 // PATCH /teachers/{id}
-func PatchOneTeacherHandler(w http.ResponseWriter, r *http.Request) {
+func (th *TeacherHandler) PatchOneTeacherHandler(w http.ResponseWriter, r *http.Request) {
 	idStr := r.PathValue("id")
 	id, err := strconv.Atoi(idStr)
 	if err != nil {
@@ -208,7 +231,7 @@ func PatchOneTeacherHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Apply updates using reflect
-	updatedTeacher, err := sqlconnect.PatchOneTeacher(id, updates)
+	updatedTeacher, err := th.TeacherService.PatchOneTeacher(id, updates)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -219,7 +242,7 @@ func PatchOneTeacherHandler(w http.ResponseWriter, r *http.Request) {
 
 }
 
-func DeleteOneTeacherHandler(w http.ResponseWriter, r *http.Request) {
+func (th *TeacherHandler) DeleteOneTeacherHandler(w http.ResponseWriter, r *http.Request) {
 	idStr := r.PathValue("id")
 	id, err := strconv.Atoi(idStr)
 	if err != nil {
@@ -228,7 +251,7 @@ func DeleteOneTeacherHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = sqlconnect.DeleteOneTeacher(id)
+	err = th.TeacherService.DeleteOneTeacher(id)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
@@ -249,7 +272,7 @@ func DeleteOneTeacherHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(response)
 }
 
-func DeleteTeachersHandler(w http.ResponseWriter, r *http.Request) {
+func (th *TeacherHandler) DeleteTeachersHandler(w http.ResponseWriter, r *http.Request) {
 
 	var ids []int
 	err := json.NewDecoder(r.Body).Decode(&ids)
@@ -258,7 +281,7 @@ func DeleteTeachersHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	deletedIds, err := sqlconnect.DeleteTeachers(ids)
+	deletedIds, err := th.TeacherService.DeleteTeachers(ids)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
@@ -275,12 +298,12 @@ func DeleteTeachersHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(response)
 }
 
-func GetStudentsByTeacherId(w http.ResponseWriter, r *http.Request) {
+func (th *TeacherHandler) GetStudentsByTeacherId(w http.ResponseWriter, r *http.Request) {
 	teacherId := r.PathValue("id")
 
 	var students []models.Student
 
-	students, err := sqlconnect.GetStudentsByTeacherIdFromDb(teacherId, students)
+	students, err := th.TeacherService.GetStudentsByTeacherIdFromDb(teacherId, students)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -300,7 +323,7 @@ func GetStudentsByTeacherId(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(response)
 }
 
-func GetStudentCountByTeacherId(w http.ResponseWriter, r *http.Request) {
+func (th *TeacherHandler) GetStudentCountByTeacherId(w http.ResponseWriter, r *http.Request) {
 	// admin, manager, exec
 	_, err := utils.AuthorizeUser(r.Context().Value(utils.ContextKey("role")).(string), "admin", "manager", "exec")
 	if err != nil {
@@ -310,7 +333,7 @@ func GetStudentCountByTeacherId(w http.ResponseWriter, r *http.Request) {
 
 	teacherId := r.PathValue("id")
 
-	studentCount, err := sqlconnect.GetStudentCountByTeacherIdFromDb(teacherId)
+	studentCount, err := th.TeacherService.GetStudentCountByTeacherIdFromDb(teacherId)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

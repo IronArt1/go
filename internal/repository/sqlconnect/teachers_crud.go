@@ -11,25 +11,41 @@ import (
 	"strconv"
 )
 
-func GetTeachersDbHandler(teachers []models.Teacher, r *http.Request) ([]models.Teacher, error) {
-	db, err := ConnectDb()
-	if err != nil {
-		return nil, utils.ErrorHandler(err, "error retrieving data")
-	}
+type TRepository interface {
+	GetTeachersDbHandler(teachers []models.Teacher, r *http.Request) ([]models.Teacher, error)
+	GetTeacherByID(id int) (models.Teacher, error)
+	AddTeachersDBHandler(newTeachers []models.Teacher) ([]models.Teacher, error)
+	UpdateTeacher(id int, updatedTeacher models.Teacher) (models.Teacher, error)
+	PatchTeachers(updates []map[string]interface{}) error
+	PatchOneTeacher(id int, updates map[string]interface{}) (models.Teacher, error)
+	DeleteOneTeacher(id int) error
+	DeleteTeachers(ids []int) ([]int, error)
+	GetStudentsByTeacherIdFromDb(teacherId string, students []models.Student) ([]models.Student, error)
+	GetStudentCountByTeacherIdFromDb(teacherId string) (int, error)
+}
 
-	defer db.Close()
+type TeacherRepository struct {
+	db *sql.DB
+}
 
+func NewTeacherRepository(db *sql.DB) (*TeacherRepository, error) {
+	return &TeacherRepository{
+		db: db,
+	}, nil
+}
+
+func (tr *TeacherRepository) GetTeachersDbHandler(teachers []models.Teacher, r *http.Request) ([]models.Teacher, error) {
 	query := "SELECT id, first_name, last_name, email, class, subject FROM teachers WHERE 1=1"
 	var args []interface{}
 
-	query, args, err = utils.AddFilters(r, models.Teacher{}, query, args)
+	query, args, err := utils.AddFilters(r, models.Teacher{}, query, args)
 	if err != nil {
 		return nil, utils.ErrorHandler(err, "error adding filter")
 	}
 
 	query = utils.AddSorting(r, models.Teacher{}, query)
 
-	rows, err := db.Query(query, args...)
+	rows, err := tr.db.Query(query, args...)
 	if err != nil {
 		fmt.Println(err)
 		return nil, utils.ErrorHandler(err, "error retrieving data")
@@ -53,16 +69,10 @@ func GetTeachersDbHandler(teachers []models.Teacher, r *http.Request) ([]models.
 	return teachers, nil
 }
 
-func GetTeacherByID(id int) (models.Teacher, error) {
-	db, err := ConnectDb()
-	if err != nil {
-		return models.Teacher{}, utils.ErrorHandler(err, "error retrieving data")
-	}
-
-	defer db.Close()
-
+func (tr *TeacherRepository) GetTeacherByID(id int) (models.Teacher, error) {
 	var teacher models.Teacher
-	err = db.QueryRow("SELECT id, first_name, last_name, email, class, subject FROM teachers WHERE id = ?", id).Scan(&teacher.ID, &teacher.FirstName, &teacher.LastName, &teacher.Email, &teacher.Class, &teacher.Subject)
+
+	err := tr.db.QueryRow("SELECT id, first_name, last_name, email, class, subject FROM teachers WHERE id = ?", id).Scan(&teacher.ID, &teacher.FirstName, &teacher.LastName, &teacher.Email, &teacher.Class, &teacher.Subject)
 	if err == sql.ErrNoRows {
 		return models.Teacher{}, utils.ErrorHandler(err, "error retrieving data")
 	} else if err != nil {
@@ -72,16 +82,9 @@ func GetTeacherByID(id int) (models.Teacher, error) {
 	return teacher, nil
 }
 
-func AddTeachersDBHandler(newTeachers []models.Teacher) ([]models.Teacher, error) {
-	db, err := ConnectDb()
-	if err != nil {
-		return nil, utils.ErrorHandler(err, "error adding data")
-	}
-
-	defer db.Close()
-
+func (tr *TeacherRepository) AddTeachersDBHandler(newTeachers []models.Teacher) ([]models.Teacher, error) {
 	// stmt, err := db.Prepare("INSERT INTO teachers (first_name, last_name, email, class, subject) VALUES (?,?,?,?,?)")
-	stmt, err := db.Prepare(utils.GenerateInsertQuery("teachers", models.Teacher{}))
+	stmt, err := tr.db.Prepare(utils.GenerateInsertQuery("teachers", models.Teacher{}))
 	if err != nil {
 		return nil, utils.ErrorHandler(err, "error adding data444")
 	}
@@ -109,16 +112,9 @@ func AddTeachersDBHandler(newTeachers []models.Teacher) ([]models.Teacher, error
 	return addedTeachers, nil
 }
 
-func UpdateTeacher(id int, updatedTeacher models.Teacher) (models.Teacher, error) {
-	db, err := ConnectDb()
-	if err != nil {
-		log.Println(err)
-		return models.Teacher{}, utils.ErrorHandler(err, "error updating data")
-	}
-	defer db.Close()
-
+func (tr *TeacherRepository) UpdateTeacher(id int, updatedTeacher models.Teacher) (models.Teacher, error) {
 	var existingTeacher models.Teacher
-	err = db.QueryRow("SELECT id, first_name, last_name, email, class, subject FROM teachers WHERE id = ?", id).Scan(&existingTeacher.ID, &existingTeacher.FirstName, &existingTeacher.LastName, &existingTeacher.Email, &existingTeacher.Class, &existingTeacher.Subject)
+	err := tr.db.QueryRow("SELECT id, first_name, last_name, email, class, subject FROM teachers WHERE id = ?", id).Scan(&existingTeacher.ID, &existingTeacher.FirstName, &existingTeacher.LastName, &existingTeacher.Email, &existingTeacher.Class, &existingTeacher.Subject)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return models.Teacher{}, utils.ErrorHandler(err, "error updating data")
@@ -127,21 +123,15 @@ func UpdateTeacher(id int, updatedTeacher models.Teacher) (models.Teacher, error
 	}
 
 	updatedTeacher.ID = existingTeacher.ID
-	_, err = db.Exec("UPDATE teachers SET first_name = ?, last_name = ?, email = ?, class = ?, subject = ? WHERE id = ?", updatedTeacher.FirstName, updatedTeacher.LastName, updatedTeacher.Email, updatedTeacher.Class, updatedTeacher.Subject, updatedTeacher.ID)
+	_, err = tr.db.Exec("UPDATE teachers SET first_name = ?, last_name = ?, email = ?, class = ?, subject = ? WHERE id = ?", updatedTeacher.FirstName, updatedTeacher.LastName, updatedTeacher.Email, updatedTeacher.Class, updatedTeacher.Subject, updatedTeacher.ID)
 	if err != nil {
 		return models.Teacher{}, utils.ErrorHandler(err, "error updating data")
 	}
 	return updatedTeacher, nil
 }
 
-func PatchTeachers(updates []map[string]interface{}) error {
-	db, err := ConnectDb()
-	if err != nil {
-		return utils.ErrorHandler(err, "error updating data")
-	}
-	defer db.Close()
-
-	tx, err := db.Begin()
+func (tr *TeacherRepository) PatchTeachers(updates []map[string]interface{}) error {
+	tx, err := tr.db.Begin()
 	if err != nil {
 		return utils.ErrorHandler(err, "error updating data")
 	}
@@ -160,7 +150,7 @@ func PatchTeachers(updates []map[string]interface{}) error {
 		}
 
 		var teacherFromDb models.Teacher
-		err = db.QueryRow("SELECT id, first_name, last_name, email, class, subject FROM teachers WHERE id = ?", id).Scan(&teacherFromDb.ID, &teacherFromDb.FirstName, &teacherFromDb.LastName, &teacherFromDb.Email, &teacherFromDb.Class, &teacherFromDb.Subject)
+		err = tr.db.QueryRow("SELECT id, first_name, last_name, email, class, subject FROM teachers WHERE id = ?", id).Scan(&teacherFromDb.ID, &teacherFromDb.FirstName, &teacherFromDb.LastName, &teacherFromDb.Email, &teacherFromDb.Class, &teacherFromDb.Subject)
 		if err != nil {
 			log.Println("ID:", id)
 			log.Printf("Type: %T", id)
@@ -212,16 +202,9 @@ func PatchTeachers(updates []map[string]interface{}) error {
 	return nil
 }
 
-func PatchOneTeacher(id int, updates map[string]interface{}) (models.Teacher, error) {
-	db, err := ConnectDb()
-	if err != nil {
-		log.Println(err)
-		return models.Teacher{}, utils.ErrorHandler(err, "error updating data")
-	}
-	defer db.Close()
-
+func (tr *TeacherRepository) PatchOneTeacher(id int, updates map[string]interface{}) (models.Teacher, error) {
 	var existingTeacher models.Teacher
-	err = db.QueryRow("SELECT id, first_name, last_name, email, class, subject FROM teachers WHERE id = ?", id).Scan(&existingTeacher.ID, &existingTeacher.FirstName, &existingTeacher.LastName, &existingTeacher.Email, &existingTeacher.Class, &existingTeacher.Subject)
+	err := tr.db.QueryRow("SELECT id, first_name, last_name, email, class, subject FROM teachers WHERE id = ?", id).Scan(&existingTeacher.ID, &existingTeacher.FirstName, &existingTeacher.LastName, &existingTeacher.Email, &existingTeacher.Class, &existingTeacher.Subject)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return models.Teacher{}, utils.ErrorHandler(err, "Teacher not found")
@@ -244,21 +227,15 @@ func PatchOneTeacher(id int, updates map[string]interface{}) (models.Teacher, er
 		}
 	}
 
-	_, err = db.Exec("UPDATE teachers SET first_name = ?, last_name = ?, email = ?, class = ?, subject = ? WHERE id = ?", existingTeacher.FirstName, existingTeacher.LastName, existingTeacher.Email, existingTeacher.Class, existingTeacher.Subject, existingTeacher.ID)
+	_, err = tr.db.Exec("UPDATE teachers SET first_name = ?, last_name = ?, email = ?, class = ?, subject = ? WHERE id = ?", existingTeacher.FirstName, existingTeacher.LastName, existingTeacher.Email, existingTeacher.Class, existingTeacher.Subject, existingTeacher.ID)
 	if err != nil {
 		return models.Teacher{}, utils.ErrorHandler(err, "error updating data")
 	}
 	return existingTeacher, nil
 }
 
-func DeleteOneTeacher(id int) error {
-	db, err := ConnectDb()
-	if err != nil {
-		return utils.ErrorHandler(err, "error updating data")
-	}
-	defer db.Close()
-
-	result, err := db.Exec("DELETE FROM teachers WHERE id = ?", id)
+func (tr *TeacherRepository) DeleteOneTeacher(id int) error {
+	result, err := tr.db.Exec("DELETE FROM teachers WHERE id = ?", id)
 	if err != nil {
 		return utils.ErrorHandler(err, "error updating data")
 	}
@@ -274,14 +251,8 @@ func DeleteOneTeacher(id int) error {
 	return nil
 }
 
-func DeleteTeachers(ids []int) ([]int, error) {
-	db, err := ConnectDb()
-	if err != nil {
-		return nil, utils.ErrorHandler(err, "error deleting data")
-	}
-	defer db.Close()
-
-	tx, err := db.Begin()
+func (tr *TeacherRepository) DeleteTeachers(ids []int) ([]int, error) {
+	tx, err := tr.db.Begin()
 	if err != nil {
 		return nil, utils.ErrorHandler(err, "error deleting data")
 	}
@@ -324,15 +295,9 @@ func DeleteTeachers(ids []int) ([]int, error) {
 	return deletedIds, nil
 }
 
-func GetStudentsByTeacherIdFromDb(teacherId string, students []models.Student) ([]models.Student, error) {
-	db, err := ConnectDb()
-	if err != nil {
-		return nil, utils.ErrorHandler(err, "error retrieving data")
-	}
-	defer db.Close()
-
+func (tr *TeacherRepository) GetStudentsByTeacherIdFromDb(teacherId string, students []models.Student) ([]models.Student, error) {
 	query := `SELECT id, first_name, last_name, email, class FROM students WHERE class = (SELECT class from teachers WHERE id = ?)`
-	rows, err := db.Query(query, teacherId)
+	rows, err := tr.db.Query(query, teacherId)
 	if err != nil {
 		return nil, utils.ErrorHandler(err, "error retrieving data")
 	}
@@ -353,17 +318,10 @@ func GetStudentsByTeacherIdFromDb(teacherId string, students []models.Student) (
 	return students, nil
 }
 
-func GetStudentCountByTeacherIdFromDb(teacherId string) (int, error) {
-	db, err := ConnectDb()
-	if err != nil {
-		return 0, utils.ErrorHandler(err, "error retrieving data")
-	}
-
-	defer db.Close()
-
+func (tr *TeacherRepository) GetStudentCountByTeacherIdFromDb(teacherId string) (int, error) {
 	query := `SELECT COUNT(*) FROM students WHERE class = (SELECT class FROM teachers WHERE id = ?)`
 	var studentCount int
-	err = db.QueryRow(query, teacherId).Scan(&studentCount)
+	err := tr.db.QueryRow(query, teacherId).Scan(&studentCount)
 	if err != nil {
 		return 0, utils.ErrorHandler(err, "error retrieving data")
 	}

@@ -1,14 +1,20 @@
 package main
 
 import (
+	"context"
 	"crypto/tls"
 	"embed"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
+	mw "restapi/internal/api/middlewares"
 	"restapi/internal/api/router"
+	"restapi/internal/repository/sqlconnect"
 	"restapi/pkg/utils"
 
 	"github.com/joho/godotenv"
@@ -49,23 +55,19 @@ func loadEnvFromEmbeddedFile() {
 	}
 }
 
-func main() {
-	// Only in production, for running source code
-	// err := godotenv.Load()
-	// if err != nil {
-	// 	return
-	// }
+func run() error {
+	db, err := sqlconnect.ConnectDb()
+	if err != nil {
+		return err
+	}
+	defer db.Close()
 
-	// Load environment variables from the embedded .env file
-	loadEnvFromEmbeddedFile()
-
-	// fmt.Println("Environment variable CERT_FILE:", os.Getenv("CERT_FILE"))
+	db.SetMaxOpenConns(25)
+	db.SetMaxIdleConns(25)
+	db.SetConnMaxLifetime(5 * time.Minute)
+	db.SetConnMaxIdleTime(2 * time.Minute)
 
 	port := os.Getenv("API_PORT")
-
-	// cert := "cert.pem"
-	// key := "key.pem"
-
 	cert := os.Getenv("CERT_FILE")
 	key := os.Getenv("KEY_FILE")
 
@@ -73,7 +75,7 @@ func main() {
 		MinVersion: tls.VersionTLS10,
 	}
 
-	// rl := mw.NewRateLimiter(5, time.Minute)
+	rl := mw.NewRateLimiter(5, time.Minute)
 
 	// hppOptions := mw.HPPOptions{
 	// 	CheckQuery:                  true,
@@ -86,13 +88,12 @@ func main() {
 	// secureMux := jwtMiddleware(mw.SecurityHeaders(router))
 	// secureMux := (mw.SecurityHeaders(router))
 	// secureMux := mw.XSSMiddleware(router)
-	router := router.MainRouter()
+	router := router.MainRouter(db)
 	// jwtMiddleware := mw.MiddlewaresExcludePaths(mw.JWTMiddleware, "/execs/login", "/execs/forgotpassword", "/execs/resetpassword/reset")
 	// secureMux := utils.ApplyMiddlewares(router, mw.SecurityHeaders, mw.Compression, mw.Hpp(hppOptions), mw.XSSMiddleware, jwtMiddleware, mw.ResponseTimeMiddleware, rl.Middleware, mw.Cors)
 	// secureMux := utils.ApplyMiddlewares(router, mw.SecurityHeaders, mw.Compression, mw.Hpp(hppOptions), mw.XSSMiddleware, jwtMiddleware, mw.ResponseTimeMiddleware, mw.Cors)
-	secureMux := utils.ApplyMiddlewares(router)
+	secureMux := utils.ApplyMiddlewares(router, rl.Middleware)
 
-	// Create custom server
 	server := &http.Server{
 		Addr: port,
 		// Handler: mux,
@@ -100,10 +101,41 @@ func main() {
 		TLSConfig: tlsConfig,
 	}
 
-	fmt.Println("Server is running on port: ", port)
-	err := server.ListenAndServeTLS(cert, key)
-	if err != nil {
-		log.Fatalln("Error starting the server", err)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	serverExited := make(chan struct{})
+	go func() {
+		defer close(serverExited)
+		fmt.Println("Server is running on port: ", port)
+
+		if err := server.ListenAndServeTLS(cert, key); err != nil && err != http.ErrServerClosed {
+			log.Fatalln("Error starting the server", err)
+		}
+	}()
+
+	<-ctx.Done()
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		return err
 	}
 
+	<-serverExited
+
+	return nil
+}
+
+func main() {
+	// Only in production, for running source code
+	// err := godotenv.Load()
+	// if err != nil {
+	// 	return
+	// }
+
+	loadEnvFromEmbeddedFile()
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
 }

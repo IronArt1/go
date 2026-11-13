@@ -1,15 +1,17 @@
 package router
 
 import (
+	"database/sql"
 	"net/http"
 )
 
-func MainRouter() *http.ServeMux {
-	tRouter := teachersRouter()
+func MainRouter(db *sql.DB) *http.ServeMux {
+	tRouter := teachersRouter(db)
 	sRouter := studentsRouter()
+	eRouter := execsRouter()
 	bRouter := BrowserRouter()
-	sRouter.Handle("/", execsRouter())
-	sRouter.Handle("/", bRouter)
+	eRouter.Handle("/", bRouter)
+	sRouter.Handle("/", eRouter)
 	tRouter.Handle("/", sRouter)
 
 	return tRouter
