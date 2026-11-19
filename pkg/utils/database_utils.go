@@ -48,7 +48,7 @@ func GetStructValues(model interface{}) []interface{} {
 }
 
 func AddSorting[M models.AllowedTypes](r *http.Request, model M, query string) string {
-	sortParams := r.URL.Query()["sortby"]
+	sortParams := r.URL.Query()["orderBy"]
 	if len(sortParams) > 0 {
 		query += " ORDER BY"
 		for i, param := range sortParams {
