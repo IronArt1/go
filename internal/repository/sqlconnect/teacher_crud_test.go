@@ -35,7 +35,8 @@ func TestGetTeachersDBHandler_Success(t *testing.T) {
 	mock.ExpectQuery(baseSQL).WillReturnRows(rows)
 
 	r := httptest.NewRequest("GET", "/teachers", nil)
-	tr, _ := NewTeacherRepository(db)
+	tr, err := NewTeacherRepository(db)
+	require.NoError(t, err)
 
 	var teachers []models.Teacher
 	teachers, err = tr.GetTeachersDbHandler(teachers, r)
@@ -57,7 +58,8 @@ func TestGetTeachersDBHandler_Empty(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows(teacherColumns()))
 
 	r := httptest.NewRequest("GET", "/teachers", nil)
-	tr, _ := NewTeacherRepository(db)
+	tr, err := NewTeacherRepository(db)
+	require.NoError(t, err)
 
 	teachers := []models.Teacher{}
 	teachers, err = tr.GetTeachersDbHandler(teachers, r)
@@ -77,7 +79,8 @@ func TestGetTeachersDBHandler_QueryError(t *testing.T) {
 		WillReturnError(errors.New("db down"))
 
 	r := httptest.NewRequest("GET", "/teachers", nil)
-	tr, _ := NewTeacherRepository(db)
+	tr, err := NewTeacherRepository(db)
+	require.NoError(t, err)
 
 	var teachers []models.Teacher
 	teachers, err = tr.GetTeachersDbHandler(teachers, r)
@@ -99,7 +102,8 @@ func TestGetTeachersDBHandler_ScanError(t *testing.T) {
 	mock.ExpectQuery(`SELECT .* FROM teachers WHERE 1=1`).WillReturnRows(rows)
 
 	r := httptest.NewRequest("GET", "/teachers", nil)
-	tr, _ := NewTeacherRepository(db)
+	tr, err := NewTeacherRepository(db)
+	require.NoError(t, err)
 
 	var teachers []models.Teacher
 	teachers, err = tr.GetTeachersDbHandler(teachers, r)
@@ -122,7 +126,8 @@ func TestGetTeachersDBHandler_RowsErr(t *testing.T) {
 	mock.ExpectQuery(`SELECT .* FROM teachers WHERE 1=1`).WillReturnRows(rows)
 
 	r := httptest.NewRequest("GET", "/teachers", nil)
-	tr, _ := NewTeacherRepository(db)
+	tr, err := NewTeacherRepository(db)
+	require.NoError(t, err)
 
 	var teachers []models.Teacher
 	_, err = tr.GetTeachersDbHandler(teachers, r)
@@ -147,7 +152,8 @@ func TestGetTeachersDBHandler_WithFilterAndOrder(t *testing.T) {
 		WillReturnRows(rows)
 
 	r := httptest.NewRequest("GET", "/teachers?first_name=10&orderBy=first_name:asc", nil)
-	tr, _ := NewTeacherRepository(db)
+	tr, err := NewTeacherRepository(db)
+	require.NoError(t, err)
 
 	var teachers []models.Teacher
 	teachers, err = tr.GetTeachersDbHandler(teachers, r)
