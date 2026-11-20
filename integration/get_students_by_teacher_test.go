@@ -2,10 +2,13 @@ package integration
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"restapi/internal/api/handlers"
+	"restapi/internal/api/service"
 	"restapi/internal/models"
+	"restapi/internal/repository/sqlconnect"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -28,7 +31,18 @@ func Test_GetTeachers(t *testing.T) {
 
 	rr := httptest.NewRecorder()
 
-	handler := http.HandlerFunc(handlers.GetTeachersHandler)
+	db, err := sqlconnect.ConnectDb()
+	if err != nil {
+		fmt.Println(err)
+	}
+	defer db.Close()
+	teacherRepository, err := sqlconnect.NewTeacherRepository(db)
+	if err != nil {
+		fmt.Println(err)
+	}
+	teacherService := service.NewTeacherService(*teacherRepository)
+	teacherHandler := handlers.NewTeacherHandler(*teacherService)
+	handler := http.HandlerFunc(teacherHandler.GetTeachersHandler)
 	handler.ServeHTTP(rr, req)
 
 	if rr.Code != http.StatusOK {

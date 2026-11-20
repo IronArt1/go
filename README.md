@@ -32,6 +32,10 @@ $ go run internal/consumer/consumer.go
 // for tests integration/functional run:
 $ go test -v ./integration
 
+// unit tests are:
+$ go test -v ./internal/repository/sqlconnect/
+$ go test -v ./pkg/utils/
+
 // an example of works with channels
 // includes patterns of PoolOfWorkers and RateLimiter
 $ go run ./channelsExample.go
