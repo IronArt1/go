@@ -203,6 +203,8 @@ func (th *TeacherHandler) PatchTeachersHandler(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	defer r.Body.Close()
+
 	err = th.TeacherService.PatchTeachers(updates)
 	if err != nil {
 		log.Println(err)
